@@ -1,0 +1,9 @@
+<aura:component implements="lightning:actionOverride,flexipage:availableForRecordHome,force:hasRecordId,force:lightningQuickAction" access="global">
+    <aura:attribute name="recordId" type="String"/>
+    <aura:attribute name="delayedRecordId" type="String"/>
+    
+    <aura:handler name="init" value="{!this}" action="{!c.handleInit}"/>
+    
+    <!-- ✅ FIXED: editRecordId delayed set hota hai -->
+    <c:templatemanager editRecordId="{!v.delayedRecordId}" />
+</aura:component>

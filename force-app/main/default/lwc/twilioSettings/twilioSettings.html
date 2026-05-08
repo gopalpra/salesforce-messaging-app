@@ -1,0 +1,148 @@
+<template>
+    <lightning-card title="Twilio Settings Manager">
+
+        <template if:true={isLoading}>
+            <lightning-spinner alternative-text="Loading..." size="small"></lightning-spinner>
+        </template>
+
+        <div class="slds-p-around_medium">
+
+            <!-- Account SID -->
+            <lightning-input
+                type="text"
+                label="Account SID"
+                value={accountSid}
+                onchange={handleAccountSidChange}
+                placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                required
+                class="slds-m-bottom_small">
+            </lightning-input>
+
+            <!-- Auth Token -->
+            <div class="slds-m-bottom_small">
+                <lightning-input
+                    type={passwordInputType}
+                    label="Auth Token"
+                    value={authToken}
+                    onchange={handleAuthTokenChange}
+                    placeholder="Your Twilio Auth Token"
+                    required>
+                    <lightning-button-icon
+                        slot="button"
+                        icon-name={passwordIconName}
+                        alternative-text="Toggle visibility"
+                        onclick={togglePasswordVisibility}
+                        variant="bare">
+                    </lightning-button-icon>
+                </lightning-input>
+            </div>
+
+            <!-- WhatsApp From Number -->
+            <lightning-input
+                type="tel"
+                label="WhatsApp From Number"
+                value={whatsAppNumber}
+                onchange={handleWhatsAppNumberChange}
+                placeholder="+14155238886"
+                class="slds-m-bottom_small">
+            </lightning-input>
+
+            <!-- SMS From Number -->
+            <lightning-input
+                type="tel"
+                label="SMS From Number"
+                value={smsNumber}
+                onchange={handleSmsNumberChange}
+                placeholder="+1234567890"
+                class="slds-m-bottom_medium">
+            </lightning-input>
+
+            <!-- Credentials Buttons -->
+            <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_large">
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                    <lightning-button
+                        variant="brand"
+                        label="Save Settings"
+                        onclick={handleSave}
+                        disabled={isSaveDisabled}
+                        class="full-width">
+                    </lightning-button>
+                </div>
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                    <lightning-button
+                        variant="neutral"
+                        label="Test Connection"
+                        onclick={handleTest}
+                        disabled={isTestDisabled}
+                        class="full-width">
+                    </lightning-button>
+                </div>
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-3">
+                    <lightning-button
+                        variant="neutral"
+                        label="Refresh"
+                        onclick={handleRefresh}
+                        class="full-width">
+                    </lightning-button>
+                </div>
+            </div>
+
+            <!-- Testing Spinner -->
+            <template if:true={isTesting}>
+                <div class="slds-m-top_small slds-m-bottom_small">
+                    <lightning-spinner alternative-text="Testing connection..." size="small"></lightning-spinner>
+                    <p class="slds-text-align_center slds-m-top_small">Testing credentials...</p>
+                </div>
+            </template>
+
+            <hr class="slds-m-vertical_medium"/>
+
+            <!-- Multi-Select Object Picklist -->
+            <div class="slds-m-bottom_small">
+                <lightning-dual-listbox
+                    label="Select Objects for Messaging"
+                    source-label="Available Objects"
+                    selected-label="Selected Objects"
+                    field-level-help="Select the objects you want to send messages to. If none selected, Contact and Lead will be used by default."
+                    value={selectedObjects}
+                    options={objectOptions}
+                    onchange={handleObjectChange}
+                    disabled={isObjectsLoading}
+                    min="0"
+                    size="5">
+                </lightning-dual-listbox>
+
+                <template if:true={isObjectsLoading}>
+                    <div class="slds-m-top_x-small">
+                        <lightning-spinner alternative-text="Loading objects..." size="x-small"></lightning-spinner>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Save Objects Button -->
+            <div class="slds-m-top_medium slds-m-bottom_medium">
+                <lightning-button
+                    label={objectSaveLabel}
+                    variant="brand"
+                    onclick={handleSaveObjects}
+                    disabled={isObjectsSaving}>
+                </lightning-button>
+            </div>
+
+            <hr class="slds-m-vertical_medium"/>
+
+            <!-- Help Section -->
+            <div class="slds-box slds-theme_shade slds-m-top_medium">
+                <h3 class="slds-text-heading_small slds-m-bottom_small">Help</h3>
+                <ul class="slds-list_dotted">
+                    <li>Get your credentials from <a href="https://console.twilio.com" target="_blank">Twilio Console</a></li>
+                    <li>WhatsApp number format: <code>+14155238886</code></li>
+                    <li>SMS number format: <code>+1234567890</code></li>
+                    <li>Click "Test Connection" to verify credentials before saving</li>
+                    <li>If no object is selected, Contact and Lead will be used by default</li>
+                </ul>
+            </div>
+
+        </div>
+    </lightning-card>
+</template>

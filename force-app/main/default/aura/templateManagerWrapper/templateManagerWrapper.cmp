@@ -1,0 +1,4 @@
+<aura:component implements="lightning:actionOverride,force:lightningQuickAction" access="global">
+    <!-- ✅ CORRECT: mode="new" means directly open new form -->
+    <c:templatemanager mode="new" />
+</aura:component>

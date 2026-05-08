@@ -1,0 +1,465 @@
+<template>
+    <lightning-card>
+        <template if:true={shouldShowList}>
+            <div slot="title">
+                <lightning-icon icon-name="standard:template" size="small" class="slds-m-right_small"></lightning-icon>
+                <span class="slds-card__header-title">Template Manager</span>
+            </div>
+            <div slot="actions">
+                <lightning-button variant="brand" label="New Template" icon-name="utility:add" onclick={handleNewTemplate}></lightning-button>
+            </div>
+        </template>
+
+        <div class="slds-p-around_medium">
+            <template if:true={shouldShowList}>
+                <template if:true={isLoadingTemplates}>
+                    <div class="slds-text-align_center slds-p-vertical_large">
+                        <lightning-spinner alternative-text="Loading templates..." size="medium"></lightning-spinner>
+                    </div>
+                </template>
+                <template if:false={isLoadingTemplates}>
+                    <template if:true={hasTemplates}>
+                        <div class="pagination-header">
+                            <div class="page-info-text">{pageInfo}</div>
+                            <div class="page-size-selector">
+                                <label class="size-label">Records per page:</label>
+                                <lightning-combobox variant="label-hidden" value={pageSizeValue} options={pageSizeOptions} onchange={handlePageSizeChange} dropdown-alignment="right"></lightning-combobox>
+                            </div>
+                        </div>
+                        <div class="table-container">
+                            <lightning-datatable key-field="Id" data={displayedTemplates} columns={columns} hide-checkbox-column onrowaction={handleRowAction}></lightning-datatable>
+                        </div>
+                        <template if:true={hasPagination}>
+                            <div class="pagination-container">
+                                <div class="pagination-nav-left">
+                                    <lightning-button icon-name="utility:jump_to_left" variant="neutral" title="First Page" onclick={handleFirstPage} disabled={isFirstPage}></lightning-button>
+                                    <lightning-button icon-name="utility:chevronleft" variant="neutral" title="Previous Page" onclick={handlePreviousPage} disabled={isFirstPage}></lightning-button>
+                                </div>
+                                <div class="pagination-numbers">
+                                    <template for:each={pageNumbers} for:item="page">
+                                        <button key={page.number} class={page.class} data-page={page.number} onclick={handlePageClick}>{page.number}</button>
+                                    </template>
+                                </div>
+                                <div class="pagination-nav-right">
+                                    <lightning-button icon-name="utility:chevronright" variant="neutral" title="Next Page" onclick={handleNextPage} disabled={isLastPage}></lightning-button>
+                                    <lightning-button icon-name="utility:jump_to_right" variant="neutral" title="Last Page" onclick={handleLastPage} disabled={isLastPage}></lightning-button>
+                                </div>
+                            </div>
+                        </template>
+                    </template>
+                    <template if:false={hasTemplates}>
+                        <div class="empty-state">
+                            <lightning-icon icon-name="standard:template" size="large" class="empty-icon"></lightning-icon>
+                            <p class="empty-title">No Templates Found</p>
+                            <p class="empty-description">Click "New Template" to create your first template</p>
+                        </div>
+                    </template>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+
+    <!-- VIEW MODAL -->
+    <template if:true={showViewModal}>
+        <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container view-modal-container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse" title="Close" onclick={handleCloseViewModal}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="close"></lightning-icon>
+                    </button>
+                    <h2 class="slds-text-heading_medium slds-hyphenate">
+                        <lightning-icon icon-name="utility:preview" size="small" class="slds-m-right_x-small"></lightning-icon>
+                        Template Details
+                    </h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <div class="template-info-grid">
+                        <div class="info-item">
+                            <div class="info-label"><lightning-icon icon-name="utility:text_template" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>Template Name</div>
+                            <div class="info-value">{viewTemplateName}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label"><lightning-icon icon-name="utility:database" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>Related Object</div>
+                            <div class="info-value">{viewTemplateObject}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label"><lightning-icon icon-name="utility:event" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>Created Date</div>
+                            <div class="info-value">{viewTemplateCreatedDate}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label"><lightning-icon icon-name="utility:edit" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>Last Modified</div>
+                            <div class="info-value">{viewTemplateModifiedDate}</div>
+                        </div>
+                    </div>
+                    <div class="template-body-section">
+                        <div class="slds-m-bottom_x-small" style="display:flex;align-items:center;">
+                            <lightning-icon icon-name="utility:text" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                            <strong>Template Content</strong>
+                        </div>
+                        <div class="template-body-display">
+                            <pre class="template-body-text">{viewTemplateBody}</pre>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button variant="neutral" label="Close" onclick={handleCloseViewModal}></lightning-button>
+                    <lightning-button variant="brand" label="Edit Template" icon-name="utility:edit" onclick={handleEditFromView}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- NEW TEMPLATE MODAL -->
+    <template if:true={showNewModal}>
+        <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse" title="Close" onclick={handleCancel}>
+                        <lightning-icon icon-name="utility:close" size="small" alternative-text="close"></lightning-icon>
+                    </button>
+                    <h2 class="slds-text-heading_medium slds-hyphenate">
+                        <lightning-icon icon-name="utility:add" size="small" class="slds-m-right_x-small"></lightning-icon>
+                        New Template
+                    </h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-form-element slds-m-bottom_medium">
+                        <lightning-input label="Template Name" type="text" value={templateName} onchange={handleTemplateNameChange} placeholder="Enter template name" required variant="label-inline" class="custom-input"></lightning-input>
+                    </div>
+                    <div class="slds-form-element slds-m-bottom_medium">
+                        <lightning-combobox label="Related Object" value={selectedObject} placeholder="-- Select Object --" options={objectOptions} onchange={handleObjectChange} is-loading={isLoadingObjects} required variant="label-inline" class="custom-input"></lightning-combobox>
+                    </div>
+                    <div class="slds-form-element slds-m-bottom_medium">
+                        <lightning-textarea label="Description" value={templateDescription} onchange={handleDescriptionChange} placeholder="Enter template description" rows="3" variant="label-inline" class="custom-input"></lightning-textarea>
+                    </div>
+
+                    <!-- FORMULA-STYLE FIELD PICKER -->
+                    <template if:true={showFields}>
+                        <div class="field-picker-section">
+                            <!-- Header (collapsible) -->
+                            <div class="field-picker-header" onclick={toggleFieldsPanel}>
+                                <div class="field-picker-header-title">
+                                    <lightning-icon icon-name="utility:insert_field" size="x-small"></lightning-icon>
+                                    Insert Field — {selectedObject}
+                                </div>
+                                <lightning-icon icon-name={fieldsToggleIcon} size="x-small"></lightning-icon>
+                            </div>
+
+                            <template if:true={showFieldsPanel}>
+                                <!-- Search -->
+                                <div class="picker-search-bar">
+                                    <lightning-input type="search" placeholder="Search fields..." value={searchTerm} onchange={handleSearchChange} variant="label-hidden"></lightning-input>
+                                </div>
+
+                                <!-- Multi-column panes -->
+                                <div class="picker-panes">
+                                    <!-- PANE 1: Current object fields + parent lookup rows -->
+                                    <div class="picker-pane">
+                                        <div class="pane-label">{selectedObject}</div>
+                                        <template if:true={isLoadingFields}>
+                                            <div class="pane-spinner"><lightning-spinner size="small" alternative-text="Loading..."></lightning-spinner></div>
+                                        </template>
+                                        <template if:false={isLoadingFields}>
+                                            <!-- Regular fields -->
+                                            <template for:each={filteredPane1Items} for:item="item">
+                                                <div key={item.key}
+                                                     class={item.rowClass}
+                                                     data-key={item.key}
+                                                     data-type={item.itemType}
+                                                     data-value={item.value}
+                                                     data-parent={item.parentApiName}
+                                                     data-lookup={item.lookupField}
+                                                     onclick={handlePane1Click}>
+                                                    <span class="row-label">{item.label}</span>
+                                                    <template if:true={item.isParent}>
+                                                        <span class="row-arrow">›</span>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                            <template if:false={filteredPane1Items.length}>
+                                                <div class="pane-empty">No fields found</div>
+                                            </template>
+                                        </template>
+                                    </div>
+
+                                    <!-- PANE 2: Parent object fields (level 1) -->
+                                    <template if:true={showPane2}>
+                                        <div class="picker-pane">
+                                            <div class="pane-label">{pane2Label}</div>
+                                            <template if:true={isLoadingPane2}>
+                                                <div class="pane-spinner"><lightning-spinner size="small" alternative-text="Loading..."></lightning-spinner></div>
+                                            </template>
+                                            <template if:false={isLoadingPane2}>
+                                                <template for:each={filteredPane2Items} for:item="item">
+                                                    <div key={item.key}
+                                                         class={item.rowClass}
+                                                         data-key={item.key}
+                                                         data-type={item.itemType}
+                                                         data-value={item.value}
+                                                         data-parent={item.parentApiName}
+                                                         data-lookup={item.lookupField}
+                                                         onclick={handlePane2Click}>
+                                                        <span class="row-label">{item.label}</span>
+                                                        <template if:true={item.isParent}>
+                                                            <span class="row-arrow">›</span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                                <template if:false={filteredPane2Items.length}>
+                                                    <div class="pane-empty">No fields found</div>
+                                                </template>
+                                            </template>
+                                        </div>
+                                    </template>
+
+                                    <!-- PANE 3: Grand-parent object fields (level 2) -->
+                                    <template if:true={showPane3}>
+                                        <div class="picker-pane">
+                                            <div class="pane-label">{pane3Label}</div>
+                                            <template if:true={isLoadingPane3}>
+                                                <div class="pane-spinner"><lightning-spinner size="small" alternative-text="Loading..."></lightning-spinner></div>
+                                            </template>
+                                            <template if:false={isLoadingPane3}>
+                                                <template for:each={filteredPane3Items} for:item="item">
+                                                    <div key={item.key}
+                                                         class={item.rowClass}
+                                                         data-key={item.key}
+                                                         data-type={item.itemType}
+                                                         data-value={item.value}
+                                                         data-parent={item.parentApiName}
+                                                         data-lookup={item.lookupField}
+                                                         onclick={handlePane3Click}>
+                                                        <span class="row-label">{item.label}</span>
+                                                    </div>
+                                                </template>
+                                                <template if:false={filteredPane3Items.length}>
+                                                    <div class="pane-empty">No fields found</div>
+                                                </template>
+                                            </template>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <!-- Selected chips -->
+                                <template if:true={hasSelectedFields}>
+                                    <div class="selected-chips-area">
+                                        <template for:each={selectedFieldChips} for:item="chip">
+                                            <span key={chip.key} class="selected-field-chip">
+                                                {chip.label}
+                                                <span class="chip-remove" data-key={chip.key} onclick={handleRemoveChip}>×</span>
+                                            </span>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Actions -->
+                                <div class="field-actions">
+                                    <lightning-button variant="brand" label="Insert Selected" icon-name="utility:add" onclick={handleInsertFields} disabled={isInsertDisabled}></lightning-button>
+                                    <lightning-button variant="neutral" label="Clear" onclick={handleClearSelection} disabled={isInsertDisabled}></lightning-button>
+                                    <span class="selection-info">{selectedFieldValues.length} selected</span>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <!-- Template Body -->
+                    <div class="slds-form-element">
+                        <label class="slds-form-element__label">
+                            <abbr class="slds-required" title="required">*</abbr> Template Body
+                        </label>
+                        <div class="slds-form-element__control">
+                            <textarea class="slds-textarea native-textarea" placeholder="Enter template content. Use {ObjectName.FieldName} for field placeholders." oninput={handleTemplateBodyChange} onchange={handleTemplateBodyChange} required>{templateBody}</textarea>
+                        </div>
+                        <div class="character-count">
+                            <lightning-icon icon-name="utility:text" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>
+                            {characterCount} / 32,768 characters
+                        </div>
+                    </div>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button variant="neutral" label="Cancel" onclick={handleCancel}></lightning-button>
+                    <lightning-button variant="brand" label="Create Template" icon-name="utility:save" onclick={handleSave} disabled={isSaveDisabled}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- EDIT TEMPLATE MODAL -->
+    <template if:true={showEditModal}>
+        <template if:true={isDataLoaded}>
+            <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse" title="Close" onclick={handleCancel}>
+                            <lightning-icon icon-name="utility:close" size="small" alternative-text="close"></lightning-icon>
+                        </button>
+                        <h2 class="slds-text-heading_medium slds-hyphenate">
+                            <lightning-icon icon-name="utility:edit" size="small" class="slds-m-right_x-small"></lightning-icon>
+                            Edit Template
+                        </h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <lightning-input label="Template Name" type="text" value={templateName} onchange={handleTemplateNameChange} placeholder="Enter template name" required variant="label-inline" class="custom-input"></lightning-input>
+                        </div>
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <lightning-input label="Related Object" type="text" value={selectedObject} readonly variant="label-inline" class="custom-input readonly-field"></lightning-input>
+                            <div class="readonly-helper-text">
+                                <lightning-icon icon-name="utility:lock" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>
+                                Related Object cannot be changed for existing templates
+                            </div>
+                        </div>
+                        <div class="slds-form-element slds-m-bottom_medium">
+                            <lightning-textarea label="Description" value={templateDescription} onchange={handleDescriptionChange} placeholder="Enter template description" rows="3" variant="label-inline" class="custom-input"></lightning-textarea>
+                        </div>
+
+                        <!-- FORMULA-STYLE FIELD PICKER (Edit) -->
+                        <template if:true={showFields}>
+                            <div class="field-picker-section">
+                                <div class="field-picker-header" onclick={toggleFieldsPanel}>
+                                    <div class="field-picker-header-title">
+                                        <lightning-icon icon-name="utility:insert_field" size="x-small"></lightning-icon>
+                                        Insert Field — {selectedObject}
+                                    </div>
+                                    <lightning-icon icon-name={fieldsToggleIcon} size="x-small"></lightning-icon>
+                                </div>
+
+                                <template if:true={showFieldsPanel}>
+                                    <div class="picker-search-bar">
+                                        <lightning-input type="search" placeholder="Search fields..." value={searchTerm} onchange={handleSearchChange} variant="label-hidden"></lightning-input>
+                                    </div>
+
+                                    <div class="picker-panes">
+                                        <!-- PANE 1 -->
+                                        <div class="picker-pane">
+                                            <div class="pane-label">{selectedObject}</div>
+                                            <template if:true={isLoadingFields}>
+                                                <div class="pane-spinner"><lightning-spinner size="small" alternative-text="Loading..."></lightning-spinner></div>
+                                            </template>
+                                            <template if:false={isLoadingFields}>
+                                                <template for:each={filteredPane1Items} for:item="item">
+                                                    <div key={item.key}
+                                                         class={item.rowClass}
+                                                         data-key={item.key}
+                                                         data-type={item.itemType}
+                                                         data-value={item.value}
+                                                         data-parent={item.parentApiName}
+                                                         data-lookup={item.lookupField}
+                                                         onclick={handlePane1Click}>
+                                                        <span class="row-label">{item.label}</span>
+                                                        <template if:true={item.isParent}>
+                                                            <span class="row-arrow">›</span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                                <template if:false={filteredPane1Items.length}>
+                                                    <div class="pane-empty">No fields found</div>
+                                                </template>
+                                            </template>
+                                        </div>
+
+                                        <!-- PANE 2 -->
+                                        <template if:true={showPane2}>
+                                            <div class="picker-pane">
+                                                <div class="pane-label">{pane2Label}</div>
+                                                <template if:true={isLoadingPane2}>
+                                                    <div class="pane-spinner"><lightning-spinner size="small" alternative-text="Loading..."></lightning-spinner></div>
+                                                </template>
+                                                <template if:false={isLoadingPane2}>
+                                                    <template for:each={filteredPane2Items} for:item="item">
+                                                        <div key={item.key}
+                                                             class={item.rowClass}
+                                                             data-key={item.key}
+                                                             data-type={item.itemType}
+                                                             data-value={item.value}
+                                                             data-parent={item.parentApiName}
+                                                             data-lookup={item.lookupField}
+                                                             onclick={handlePane2Click}>
+                                                            <span class="row-label">{item.label}</span>
+                                                            <template if:true={item.isParent}>
+                                                                <span class="row-arrow">›</span>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                    <template if:false={filteredPane2Items.length}>
+                                                        <div class="pane-empty">No fields found</div>
+                                                    </template>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <!-- PANE 3 -->
+                                        <template if:true={showPane3}>
+                                            <div class="picker-pane">
+                                                <div class="pane-label">{pane3Label}</div>
+                                                <template if:true={isLoadingPane3}>
+                                                    <div class="pane-spinner"><lightning-spinner size="small" alternative-text="Loading..."></lightning-spinner></div>
+                                                </template>
+                                                <template if:false={isLoadingPane3}>
+                                                    <template for:each={filteredPane3Items} for:item="item">
+                                                        <div key={item.key}
+                                                             class={item.rowClass}
+                                                             data-key={item.key}
+                                                             data-type={item.itemType}
+                                                             data-value={item.value}
+                                                             data-parent={item.parentApiName}
+                                                             data-lookup={item.lookupField}
+                                                             onclick={handlePane3Click}>
+                                                            <span class="row-label">{item.label}</span>
+                                                        </div>
+                                                    </template>
+                                                    <template if:false={filteredPane3Items.length}>
+                                                        <div class="pane-empty">No fields found</div>
+                                                    </template>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <template if:true={hasSelectedFields}>
+                                        <div class="selected-chips-area">
+                                            <template for:each={selectedFieldChips} for:item="chip">
+                                                <span key={chip.key} class="selected-field-chip">
+                                                    {chip.label}
+                                                    <span class="chip-remove" data-key={chip.key} onclick={handleRemoveChip}>×</span>
+                                                </span>
+                                            </template>
+                                        </div>
+                                    </template>
+
+                                    <div class="field-actions">
+                                        <lightning-button variant="brand" label="Insert Selected" icon-name="utility:add" onclick={handleInsertFields} disabled={isInsertDisabled}></lightning-button>
+                                        <lightning-button variant="neutral" label="Clear" onclick={handleClearSelection} disabled={isInsertDisabled}></lightning-button>
+                                        <span class="selection-info">{selectedFieldValues.length} selected</span>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+
+                        <!-- Template Body -->
+                        <div class="slds-form-element">
+                            <label class="slds-form-element__label">
+                                <abbr class="slds-required" title="required">*</abbr> Template Body
+                            </label>
+                            <div class="slds-form-element__control">
+                                <textarea class="slds-textarea native-textarea" placeholder="Enter template content. Use {ObjectName.FieldName} for field placeholders." oninput={handleTemplateBodyChange} onchange={handleTemplateBodyChange} required>{templateBody}</textarea>
+                            </div>
+                            <div class="character-count">
+                                <lightning-icon icon-name="utility:text" size="xx-small" class="slds-m-right_xx-small"></lightning-icon>
+                                {characterCount} / 32,768 characters
+                            </div>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button variant="neutral" label="Cancel" onclick={handleCancel}></lightning-button>
+                        <lightning-button variant="brand" label="Update Template" icon-name="utility:save" onclick={handleSave} disabled={isSaveDisabled}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </template>
+
+</template>

@@ -1,0 +1,269 @@
+<template>
+    <lightning-card title={cardTitle} icon-name="standard:live_chat">
+        <div class="main-container">
+
+            <!-- No permission → Error -->
+            <template if:true={hasNoPermission}>
+                <div class="no-permission-error">
+                    <lightning-icon
+                        icon-name="utility:error"
+                        variant="error"
+                        size="medium">
+                    </lightning-icon>
+                    <p>You don't have permission to access this feature.</p>
+                    <p>Please contact your administrator.</p>
+                </div>
+            </template>
+
+            <!-- If permission is granted → Show everything -->
+            <template if:false={hasNoPermission}>
+
+                <!-- LEFT PANEL — It will be visible to both View and Send -->
+                <template if:true={showLeftPanel}>
+                    <div class="left-panel">
+                        <div class="phones-header">
+                            <h3>Phone Numbers</h3>
+                        </div>
+                        <div class="phones-list">
+                            <template for:each={phoneOptions} for:item="phone">
+                                <template if:true={phone.isActive}>
+                                    <div key={phone.value} class="phone-item phone-item-active" data-phone={phone.value} onclick={handlePhoneSelect}>
+                                        <div class="phone-item-header">
+                                            <span class="phone-label">{phone.label}</span>
+                                            <template if:true={phone.hasUnread}>
+                                                <span class="unread-badge">{phone.unreadCount}</span>
+                                            </template>
+                                        </div>
+                                        <div class="phone-item-last-msg">{phone.lastMessage}</div>
+                                    </div>
+                                </template>
+                                <template if:false={phone.isActive}>
+                                    <div key={phone.value} class="phone-item" data-phone={phone.value} onclick={handlePhoneSelect}>
+                                        <div class="phone-item-header">
+                                            <span class="phone-label">{phone.label}</span>
+                                            <template if:true={phone.hasUnread}>
+                                                <span class="unread-badge">{phone.unreadCount}</span>
+                                            </template>
+                                        </div>
+                                        <div class="phone-item-last-msg">{phone.lastMessage}</div>
+                                    </div>
+                                </template>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- RIGHT PANEL -->
+                <div class="right-panel">
+
+                    <!-- HEADER WITH TABS -->
+                    <div class="chat-header">
+                        <div class="header-info">
+                            <h3 class="chat-header-title">{selectedPhoneLabel}</h3>
+                        </div>
+                        <div class="tab-container">
+                            <template if:true={isSmsActive}>
+                                <button class="tab-active" onclick={handleSmsTab}>
+                                    <lightning-icon icon-name="utility:sms" size="x-small"></lightning-icon>
+                                    SMS
+                                    <template if:true={displaySmsUnreadCount}>
+                                        <span class="tab-unread-badge">{smsUnreadCount}</span>
+                                    </template>
+                                </button>
+                            </template>
+                            <template if:false={isSmsActive}>
+                                <button onclick={handleSmsTab}>
+                                    <lightning-icon icon-name="utility:sms" size="x-small"></lightning-icon>
+                                    SMS
+                                    <template if:true={displaySmsUnreadCount}>
+                                        <span class="tab-unread-badge">{smsUnreadCount}</span>
+                                    </template>
+                                </button>
+                            </template>
+
+                            <template if:true={isWhatsAppActive}>
+                                <button class="tab-active" onclick={handleWhatsAppTab}>
+                                    <lightning-icon icon-name="utility:socialshare" size="x-small"></lightning-icon>
+                                    WhatsApp
+                                    <template if:true={displayWhatsAppUnreadCount}>
+                                        <span class="tab-unread-badge">{whatsappUnreadCount}</span>
+                                    </template>
+                                </button>
+                            </template>
+                            <template if:false={isWhatsAppActive}>
+                                <button onclick={handleWhatsAppTab}>
+                                    <lightning-icon icon-name="utility:socialshare" size="x-small"></lightning-icon>
+                                    WhatsApp
+                                    <template if:true={displayWhatsAppUnreadCount}>
+                                        <span class="tab-unread-badge">{whatsappUnreadCount}</span>
+                                    </template>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- MESSAGES -->
+                    <div class="message-list-container">
+                        <template if:true={hasMessages}>
+                            <template for:each={currentChatMessages} for:item="msg">
+
+                                <!-- DATE SEPARATOR -->
+                                <template if:true={msg.isDateSeparator}>
+                                    <div key={msg.id} class="date-separator">
+                                        <span class="date-label">{msg.dateLabel}</span>
+                                    </div>
+                                </template>
+
+                                <!-- MESSAGE BUBBLE -->
+                                <template if:false={msg.isDateSeparator}>
+                                    <div key={msg.id} class="message-item" data-direction={msg.direction}>
+                                        <div class="message-wrapper">
+
+                                            <!-- FAILED BUBBLE -->
+                                            <template if:true={msg.isFailed}>
+                                                <div class="message-bubble message-bubble-failed" data-direction={msg.direction}>
+                                                    <div class="message-content">{msg.text}</div>
+
+                                                    <template if:true={msg.reaction}>
+                                                        <div class="reaction-badge">{msg.reaction}</div>
+                                                    </template>
+
+                                                    <div class="message-footer">
+                                                        <span class="message-time">{msg.time}</span>
+                                                        <span class="failed-label">Failed</span>
+                                                        <span class="failed-icon"
+                                                            data-msg-id={msg.id}
+                                                            onclick={handleFailedIconClick}
+                                                            title="Click to see error">⚠️</span>
+                                                        <template if:true={canRetry}>
+                                                            <span class="retry-btn"
+                                                                data-message-id={msg.id}
+                                                                onclick={handleRetry}
+                                                                title="Retry">🔄</span>
+                                                        </template>
+                                                    </div>
+
+                                                    <template if:true={msg.showTooltip}>
+                                                        <div class="failed-tooltip-box">
+                                                            <span class="failed-tooltip-arrow"></span>
+                                                            {msg.failedReasonShort}
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+
+                                            <!-- NORMAL BUBBLE -->
+                                            <template if:false={msg.isFailed}>
+                                                <div class="message-bubble" data-direction={msg.direction}>
+                                                    <div class="message-content">{msg.text}</div>
+
+                                                    <template if:true={msg.reaction}>
+                                                        <div class="reaction-badge">{msg.reaction}</div>
+                                                    </template>
+
+                                                    <div class="message-footer">
+                                                        <span class="message-time">{msg.time}</span>
+                                                    </div>
+                                                </div>
+                                            </template>
+
+                                            <template if:true={canDeleteReceived}>
+                                                <template if:true={msg.isReceived}>
+                                                    <lightning-button-icon
+                                                        icon-name="utility:delete"
+                                                        alternative-text="Delete"
+                                                        variant="bare"
+                                                        class="delete-icon-btn"
+                                                        data-message-id={msg.id}
+                                                        data-direction={msg.direction}
+                                                        onclick={handleDeleteClick}>
+                                                    </lightning-button-icon>
+                                                </template>
+                                            </template>
+
+                                            <template if:true={canDeleteSent}>
+                                                <template if:true={msg.isSent}>
+                                                    <lightning-button-icon
+                                                        icon-name="utility:delete"
+                                                        alternative-text="Delete"
+                                                        variant="bare"
+                                                        class="delete-icon-btn"
+                                                        data-message-id={msg.id}
+                                                        data-direction={msg.direction}
+                                                        onclick={handleDeleteClick}>
+                                                    </lightning-button-icon>
+                                                </template>
+                                            </template>
+
+                                        </div>
+                                    </div>
+                                </template>
+
+                            </template>
+                        </template>
+                        <template if:false={hasMessages}>
+                            <div class="no-messages">
+                                <p>No messages yet</p>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- INPUT AREA — Only users with Send permission-->
+                    <template if:true={showSendArea}>
+                        <div class="input-area">
+                            <template if:true={hasTemplates}>
+                                <div class="template-section-stacked">
+                                    <div class="template-dropdown">
+                                        <lightning-combobox
+                                            name="template"
+                                            label="📋 Select Template"
+                                            value={selectedTemplateId}
+                                            placeholder="Choose a template..."
+                                            options={templateOptions}
+                                            onchange={handleTemplateChange}
+                                            disabled={isLoadingTemplate}>
+                                        </lightning-combobox>
+                                    </div>
+                                    <template if:true={selectedTemplateId}>
+                                        <div class="preview-container">
+                                            <template if:true={isLoadingTemplate}>
+                                                <div class="preview-loading-stacked">
+                                                    <lightning-spinner alternative-text="Loading preview..." size="small"></lightning-spinner>
+                                                    <span class="loading-text">Generating preview...</span>
+                                                </div>
+                                            </template>
+                                            <template if:false={isLoadingTemplate}>
+                                                <template if:true={hasPreview}>
+                                                    <div class="preview-section-stacked">
+                                                        <label class="preview-label">📄 Preview:</label>
+                                                        <div class="preview-box-stacked">{templatePreview}</div>
+                                                        <lightning-button variant="brand" label="Insert Template" icon-name="utility:down" icon-position="right" onclick={handleUseTemplate} class="insert-template-btn"></lightning-button>
+                                                    </div>
+                                                </template>
+                                            </template>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <div class="textarea-section">
+                                <lightning-textarea
+                                    label="💬 Type Message"
+                                    value={manualMessage}
+                                    onchange={handleManualMessage}
+                                    placeholder="Type your message or insert template above"
+                                    rows="5">
+                                </lightning-textarea>
+                            </div>
+
+                            <lightning-button variant="brand" label="Send" onclick={handleSend} class="send-button" disabled={isLoadingTemplate}></lightning-button>
+                        </div>
+                    </template>
+
+                </div>
+
+            </template>
+
+        </div>
+    </lightning-card>
+</template>
